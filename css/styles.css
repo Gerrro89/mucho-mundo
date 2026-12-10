@@ -739,7 +739,6 @@ body.letra-script .palabra {
 .tarjeta-explorar:focus-visible {
   background: #eaf6ff;
   transform: translateY(-2px);
-  outline: none;
 }
 @media (hover: hover) and (pointer: fine) {
 .tarjeta-explorar:hover {
@@ -2560,7 +2559,7 @@ h3.sub-sub {
 }
 
 .tab-area.activa {
-  background: linear-gradient(180deg, #59b3ff, #2f86e0);
+  background: linear-gradient(180deg, #2a6fd6, #1b5fbf);
   border-color: #1c6bbd;
   color: #fff;
   box-shadow: 0 8px 0 rgba(28, 107, 189, 0.5);
@@ -4646,13 +4645,18 @@ h3.sub-sub {
 .criatura-nombre {
   font-size: 1.25rem;
   font-weight: 800;
-  color: var(--c);
+  /* H-26: el color de la criatura es demasiado claro sobre la tarjeta;
+     se oscurece hacia el azul noche para asegurar contraste legible.
+     El fallback (navegadores sin color-mix) es un gris azulado oscuro
+     que también cumple 4,5:1. */
+  color: #3a4d61;
+  color: color-mix(in srgb, var(--c) 40%, #0b2a4a);
 }
 
 .criatura-sonido {
   font-size: 0.95rem;
   font-weight: 700;
-  color: #5b6b7b;
+  color: #3a4d61;
 }
 
 .criatura-fases {
@@ -6941,15 +6945,11 @@ h3.sub-sub {
 .btn-3d:focus-visible {
   background: linear-gradient(180deg, #fffdf5, #ffeed6);
   transform: translateY(-2px);
-  outline: 3px solid #ffd166;
-  outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
 .btn-3d:hover {
   background: linear-gradient(180deg, #fffdf5, #ffeed6);
   transform: translateY(-2px);
-  outline: 3px solid #ffd166;
-  outline-offset: 2px;
 }
 }
 
@@ -7025,8 +7025,6 @@ h3.sub-sub {
 
 .tono-piel:focus-visible {
   transform: scale(1.12);
-  outline: 3px solid var(--azul);
-  outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
 .tono-piel:hover {
@@ -7085,8 +7083,6 @@ h3.sub-sub {
 
 .boton-prenda:focus-visible {
   transform: scale(1.12);
-  box-shadow: 0 0 0 3px #ffd166;
-  outline: none;
 }
 @media (hover: hover) and (pointer: fine) {
 .boton-prenda:hover {
@@ -9134,6 +9130,7 @@ h3.sub-sub {
   padding: 16px 18px;
   margin: 18px 0;
   background: #f7fcff;
+  min-width: 0;
 }
 
 .campo-selector legend {
@@ -9153,6 +9150,7 @@ h3.sub-sub {
   background: var(--blanco);
   color: var(--texto);
   margin-bottom: 12px;
+  max-width: 100%;
 }
 
 .aviso-materias {
@@ -9229,6 +9227,11 @@ h3.sub-sub {
 @media (max-width: 600px) {
   .malla-materias {
     grid-template-columns: 1fr 1fr;
+  }
+  /* El formulario de perfil usa .malla-mini: a una columna para que
+     una casilla de 200 px no arrastre el documento a 320-430 px. */
+  .malla-materias.malla-mini {
+    grid-template-columns: minmax(0, 1fr);
   }
   .cur-pregunta {
     font-size: 1.15rem;
@@ -9608,10 +9611,28 @@ h3.sub-sub {
    clicables del área de adultos.
    ========================================================= */
 
-/* Navegación por teclado: foco siempre evidente */
+/* Navegación por teclado: foco siempre evidente.
+   Dos tonos: anillo oscuro pegado al elemento + halo blanco por fuera.
+   Así se ve sobre fondos claros (manda el anillo) y sobre el cielo
+   nocturno (manda el halo). 3 px + 3 px, por encima del mínimo de 2 px. */
 :focus-visible {
-  outline: 4px solid var(--azul);
-  outline-offset: 2px;
+  outline: 3px solid #0b2a4a !important;
+  outline-offset: 0 !important;
+  box-shadow: 0 0 0 6px #ffffff, 0 6px 16px rgba(11, 42, 74, 0.2) !important;
+}
+
+/* H-24: las tarjetas bloqueadas se atenúan con opacity/filter, lo que
+   apagaría el anillo de foco. Al enfocarlas se restauran (y de paso el
+   cambio de brillo avisa de qué elemento tiene el foco). */
+.tarjeta-nivel.bloqueada:focus-visible,
+.tarjeta-sala.bloqueada:focus-visible,
+.tarjeta-area.bloqueada:focus-visible,
+.tarjeta-tema.bloqueada:focus-visible,
+.celda-armario.bloqueada:focus-visible,
+.tarjeta-mision-av.bloqueada:focus-visible,
+.ficha-mision-home.bloqueada:focus-visible {
+  opacity: 1;
+  filter: none;
 }
 
 /* Fila de materia dentro del panel adulto es un botón real */
@@ -10381,15 +10402,8 @@ body {
 }
 }
 
-/* 8. Foco de teclado visible y alegre */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible {
-  outline: 4px solid var(--sol, #ffd23f);
-  outline-offset: 2px;
-}
+/* 8. Foco de teclado: el estilo global de dos tonos vive en la PARTE G
+   (selector :focus-visible). Aquí no se redefine para no competir con él. */
 
 /* 9. Sin enroscarse: los textos de tarjetas respiran en 2 líneas */
 .tarjeta-area .info-area small {
@@ -10940,7 +10954,7 @@ button:not(:disabled):active {
   letter-spacing: normal;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #5b6b7b;
+  color: #3a4d61;
 }
 .mascota-figura {
   display: block;
@@ -11607,13 +11621,13 @@ html {
   align-self: flex-start;
   font-weight: 800;
   font-size: 0.85rem;
-  color: #6b4a00; /* coherente con .btn-continuar: legible sobre amarillo */
+  color: #4a3300; /* coherente con .btn-continuar: legible sobre amarillo */
   background: linear-gradient(180deg, #ffd166, #ffb84d);
   padding: 7px 14px;
   border-radius: 999px;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.13);
 }
-.tarjeta-reporte.c-unidades .tr-ir { color: #ffffff; background: linear-gradient(180deg, #4aa7ff, #2f80ed); box-shadow: 0 4px 0 rgba(23, 84, 147, 0.35); }
+.tarjeta-reporte.c-unidades .tr-ir { color: #ffffff; background: linear-gradient(180deg, #2a6fd6, #1b5fbf); box-shadow: 0 4px 0 rgba(23, 84, 147, 0.35); }
 
 @media (max-width: 640px) {
   .caja-reportes { grid-template-columns: 1fr; }

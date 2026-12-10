@@ -628,6 +628,9 @@ window.CUENTAS = (function () {
     ultimaSubida: 0,
     temporizador: null,
     subiendo: false,
+    /* Conflicto detectado: la nube tiene avances más nuevos.
+       { remoto, local, ts }. Mientras dure no se reintenta sola. */
+    conflicto: null,
   };
 
   function mensajeGoogle(e) {
@@ -723,12 +726,54 @@ window.CUENTAS = (function () {
     escribir(o);
   }
 
+  /* Marca de tiempo más reciente de un respaldo (perfiles + progresos).
+     Sirve para decidir si la nube tiene avances más nuevos que este
+     dispositivo. `shot` es el objeto que devuelve snapshot(). */
+  function selloRespaldo(shot) {
+    let max = 0;
+    if (!shot) return max;
+    const ver = (p) => {
+      const t = Number(p && p.actualizado);
+      if (isFinite(t) && t > max) max = t;
+    };
+    (Array.isArray(shot.perfiles) ? shot.perfiles : []).forEach(ver);
+    const progs = shot.progresos || {};
+    Object.keys(progs).forEach((id) => {
+      try { ver(JSON.parse(progs[id])); } catch (e) {}
+    });
+    return max;
+  }
+
+  /* Dos relojes de dispositivos distintos nunca coinciden: una
+     diferencia menor a dos minutos no es un conflicto real. */
+  const TOLERANCIA_CONFLICTO = 2 * 60 * 1000;
+
+  /* Guarda una copia en respaldos/<uid>/historial/<ts>. Nunca
+     interrumpe la subida si falla (reglas, red, etc.). */
+  function archivarEnNube(ref, shot, etiqueta) {
+    try {
+      const ts = Date.now();
+      ref
+        .collection("historial")
+        .doc(ts + (etiqueta || ""))
+        .set({
+          tipo: TIPO_ARCHIVO,
+          formato: FORMATO,
+          motivo: etiqueta || "antes-de-subir",
+          guardado: ts,
+          respaldo: shot,
+        })
+        .catch(() => {});
+    } catch (e) {}
+  }
+
   function nubeSubir() {
     if (!nubeEstado.init || nubeEstado.subiendo) return;
     if (!nubeEstado.usuario) return;
     const c = sesion();
     if (!c || !c.google || c.google.uid !== nubeEstado.usuario.uid) return;
     nubeEstado.subiendo = true;
+    const local = snapshot();
     const paquete = {
       tipo: TIPO_ARCHIVO,
       formato: FORMATO,
@@ -739,23 +784,66 @@ window.CUENTAS = (function () {
         creado: c.creado,
         google: clone(c.google),
       },
-      respaldo: snapshot(),
+      respaldo: local,
       guardado: Date.now(),
     };
+    const terminar = () => { nubeEstado.subiendo = false; };
     try {
-      nubeEstado.db
+      const ref = nubeEstado.db
         .collection("respaldos")
-        .doc(nubeEstado.usuario.uid)
-        .set(paquete)
-        .then(() => {
-          nubeEstado.subiendo = false;
-          nubeEstado.ultimaSubida = Date.now();
-          c.guardadoNube = nubeEstado.ultimaSubida;
-          escribir(leer());
+        .doc(nubeEstado.usuario.uid);
+      const subir = () => {
+        ref
+          .set(paquete)
+          .then(() => {
+            nubeEstado.ultimaSubida = Date.now();
+            c.guardadoNube = nubeEstado.ultimaSubida;
+            escribir(leer());
+            terminar();
+          })
+          .catch(terminar);
+      };
+      /* Política de conflicto: la nube puede tener avances de otro
+         dispositivo. Si son más nuevos que lo local, NO se pisan:
+         se guarda la copia local en el historial y se avisa. */
+      ref
+        .get()
+        .then((doc) => {
+          const remoto = doc && doc.exists ? doc.data() : null;
+          const selloRemoto = selloRespaldo(remoto && remoto.respaldo);
+          const selloLocal = selloRespaldo(local);
+          if (remoto && selloRemoto > selloLocal + TOLERANCIA_CONFLICTO) {
+            /* Copia local al historial, pero solo si avanzó desde
+               la última vez: evita llenar la nube con duplicados. */
+            const previo = nubeEstado.conflicto;
+            if (!previo || selloLocal > previo.local) {
+              archivarEnNube(ref, local, "_conflicto_local");
+            }
+            nubeEstado.conflicto = {
+              remoto: selloRemoto,
+              local: selloLocal,
+              ts: Date.now(),
+            };
+            /* Avisar una sola vez por conflicto, no en cada guardado. */
+            if (!previo || previo.remoto !== selloRemoto) {
+              try {
+                C.Guia.habla(
+                  "Hay avances más nuevos en otro dispositivo. No los voy a borrar; esta copia queda guardada."
+                );
+              } catch (e) {}
+            }
+            terminar();
+            return;
+          }
+          nubeEstado.conflicto = null;
+          if (remoto && remoto.respaldo) {
+            archivarEnNube(ref, remoto.respaldo, "antes-de-subir");
+          }
+          subir();
         })
-        .catch(() => { nubeEstado.subiendo = false; });
+        .catch(terminar);
     } catch (e) {
-      nubeEstado.subiendo = false;
+      terminar();
     }
   }
 
@@ -765,6 +853,18 @@ window.CUENTAS = (function () {
   function programarSubidaNube(ms) {
     if (!nubeLista()) return;
     if (nubeEstado.temporizador) return;
+    /* Con un conflicto abierto no se reintenta sola: cada guardado
+       volvería a chocar contra la nube. Solo se reanuda si el
+       progreso local ya superó al remoto. */
+    if (nubeEstado.conflicto) {
+      if (
+        selloRespaldo(snapshot()) <=
+        nubeEstado.conflicto.remoto + TOLERANCIA_CONFLICTO
+      ) {
+        return;
+      }
+      nubeEstado.conflicto = null;
+    }
     nubeEstado.temporizador = setTimeout(() => {
       nubeEstado.temporizador = null;
       try {

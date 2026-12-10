@@ -86,7 +86,7 @@ html[data-tema="noche"] #nav-inferior {
 }
 @media (max-width: 820px) {
   html[data-tema="noche"] #nav-inferior button { color: #9bc4ff; }
-  html[data-tema="noche"] #nav-inferior button[aria-current="page"] { color: #d9e7ff; }
+  html[data-tema="noche"] #nav-inferior button[aria-current="page"] { color: #0b3c78; }
 }
 html[data-tema="noche"] .hero-inicio {
   background: linear-gradient(120deg, #12295e, #1c3f7d 52%, #17376b);
@@ -100,6 +100,15 @@ html[data-tema="noche"] .hero-img {
    oscuro de día (heredado) quedaría invisible aquí, se aclara. */
 html[data-tema="noche"] .resumen-estrellas { color: #ffe08a; }
 html[data-tema="noche"] .resumen-estrellas small { color: #9bd4ff; }
+
+/* Títulos y párrafos sueltos sobre el cielo. Los .subtitulo se
+   acotan a hijos directos de .contenido: los que van dentro de
+   tarjetas claras (p. ej. el formulario de perfil) no se tocan. */
+html[data-tema="noche"] .contenido > .subtitulo { color: #a8cdff; }
+html[data-tema="noche"] .cabecera-pantalla p { color: #c7d6ea; }
+html[data-tema="noche"] .mascota-intro { color: #c7d6ea; }
+html[data-tema="noche"] .contenido .sugerencia { color: #c7d6ea; }
+html[data-tema="noche"] .pista-vista { color: #aebccd; }
 
 /* ---------- Panel del menú del encabezado, en modo nocturno ---------- */
 /* (la tarjeta clara de día pasa a vidrio azul oscuro; los nombres

@@ -745,6 +745,15 @@ window.CORE = (function () {
       if (!this.data.laboratorio) this.data.laboratorio = { actividades: {}, lecturas: 0 };
       if (!this.data.laboratorio.actividades) this.data.laboratorio.actividades = {};
       if (this.data.laboratorio.lecturas === undefined) this.data.laboratorio.lecturas = 0;
+      /* Campos que pueden faltar o venir nulos en respaldos viejos,
+         importaciones o escrituras a medias. Sin esto, `niveles: null`
+         rompe el inicio y «Aprender» con TypeError. */
+      const objeto = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+      this.data.niveles = objeto(this.data.niveles);
+      this.data.debil = objeto(this.data.debil);
+      this.data.fuerte = objeto(this.data.fuerte);
+      if (typeof this.data.estrellas !== "number" || !isFinite(this.data.estrellas)) this.data.estrellas = 0;
+      if (typeof this.data.practicas !== "number" || !isFinite(this.data.practicas)) this.data.practicas = 0;
       if (!this.data.aventurero || typeof this.data.aventurero !== "object") {
         this.data.aventurero = this._defaults().aventurero;
       }
@@ -773,6 +782,7 @@ window.CORE = (function () {
 
     /* ---- niveles ---- */
     nivelInfo(id) {
+      if (!this.data.niveles) this.data.niveles = {};
       if (!this.data.niveles[id]) {
         this.data.niveles[id] = { hechas: [], total: 0, dominio: 0 };
       }
@@ -787,13 +797,15 @@ window.CORE = (function () {
       const n = parseInt(esMate ? s.slice(1) : s, 10);
       if (!n || n <= 1) return true;
       const prev = esMate ? "m" + (n - 1) : n - 1;
-      const ant = this.data.niveles[prev];
+      const ant = (this.data.niveles || {})[prev];
       if (!ant || !ant.total) return false;
       /* Maestría primero: el dominio penaliza los contenidos flojos.
          El atajo por "solo completar" exige además no tener contenidos
          flojos (2+ errores) en el nivel anterior. Los refuerzos
          adaptativos no cuentan como actividades del nivel.          */
-      const hechasBase = (ant.hechas || []).filter((h) => String(h).indexOf("refuerzo-") !== 0).length;
+      const hechasBase = (Array.isArray(ant.hechas) ? ant.hechas : []).filter(
+        (h) => String(h).indexOf("refuerzo-") !== 0
+      ).length;
       if (ant.dominio >= 0.7) return true;
       const pref = "n" + prev + ":";
       const flojos = Object.keys(this.data.debil || {}).filter(

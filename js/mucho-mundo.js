@@ -164,17 +164,23 @@
     var barra = document.getElementById("nav-inferior");
     if (!barra) return;
     var botones = barra.querySelectorAll("button");
+    var encontrado = false;
     for (var i = 0; i < NAV.length; i++) {
       var activo = NAV[i].pantallas.indexOf(id) !== -1;
       if (activo) {
         botones[i].setAttribute("aria-current", "page");
         indiceActivo = i;
+        encontrado = true;
         /* la pastilla de color se desliza hasta el botón activo (solo transform en el CSS) */
         barra.style.setProperty("--i", String(i));
         barra.style.setProperty("--pf", NAV[i].f);
         barra.style.setProperty("--pc", NAV[i].c);
       } else botones[i].removeAttribute("aria-current");
     }
+    /* Pantallas que no pertenecen a ninguna pestaña (p. ej. mascota o los
+       minijuegos del menú de inicio): sin pestaña activa no se muestra la
+       pastilla, que si no se queda parada sobre "Inicio" mintiendo. */
+    barra.classList.toggle("sin-activo", !encontrado);
     posicionarPastilla();
   }
   var midiendo = false;
